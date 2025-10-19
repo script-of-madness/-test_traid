@@ -11,6 +11,8 @@ from datetime import datetime
 
 from trading_engine import TradingEngine, TradeMode
 from config import settings
+from historical_analysis import historical_analyzer
+from model_evaluation import model_evaluator
 
 # FastAPI приложение
 app = FastAPI(title="Trading System API", version="1.0.0")
@@ -38,6 +40,24 @@ class StartRequest(BaseModel):
     """Запрос на запуск движка"""
     config: EngineConfig
     instruments: List[Instrument]
+
+
+class HistoricalAnalysisRequest(BaseModel):
+    """Запрос на исторический анализ"""
+    figi: str
+    ticker: str
+    days: int = 365
+    show_indicators: bool = True
+
+
+class BlindTestRequest(BaseModel):
+    """Запрос на слепое тестирование"""
+    figi: str
+    ticker: str
+    start_date: str
+    end_date: str
+    model_type: str = "ensemble"
+    lookback: int = 60
 
 
 # WebSocket соединения для real-time обновлений
@@ -274,6 +294,59 @@ async def get_dashboard():
             .log-error {
                 border-left-color: #ef4444;
             }
+            
+            /* Стили для модального окна */
+            .modal {
+                display: none;
+                position: fixed;
+                z-index: 1000;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                background-color: rgba(0,0,0,0.5);
+            }
+            
+            .modal-content {
+                background-color: white;
+                margin: 5% auto;
+                padding: 20px;
+                border-radius: 10px;
+                width: 80%;
+                max-width: 500px;
+                position: relative;
+            }
+            
+            .close {
+                color: #aaa;
+                float: right;
+                font-size: 28px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+            
+            .close:hover {
+                color: black;
+            }
+            
+            .form-group {
+                margin-bottom: 15px;
+            }
+            
+            .form-group label {
+                display: block;
+                margin-bottom: 5px;
+                font-weight: bold;
+            }
+            
+            .form-group input,
+            .form-group select {
+                width: 100%;
+                padding: 8px;
+                border: 1px solid #ddd;
+                border-radius: 4px;
+                font-size: 14px;
+            }
         </style>
     </head>
     <body>
@@ -395,6 +468,41 @@ async def get_dashboard():
                 <div id="log-container">
                     <div class="log-entry log-info">Система инициализирована</div>
                 </div>
+            </div>
+        </div>
+        
+        <!-- Новые функции -->
+        <div class="grid">
+            <div class="card">
+                <h2>📊 Исторический анализ</h2>
+                <p>Анализ исторических данных с техническими индикаторами</p>
+                <button onclick="openHistoricalAnalysis()" class="btn btn-secondary">
+                    Открыть анализ
+                </button>
+            </div>
+            
+            <div class="card">
+                <h2>🔍 Слепое тестирование</h2>
+                <p>Тестирование моделей на выбранных исторических периодах</p>
+                <button onclick="openBlindTesting()" class="btn btn-secondary">
+                    Запустить тест
+                </button>
+            </div>
+            
+            <div class="card">
+                <h2>📈 Бэктестинг</h2>
+                <p>Комплексное тестирование стратегий на исторических данных</p>
+                <button onclick="openBacktesting()" class="btn btn-secondary">
+                    Запустить бэктест
+                </button>
+            </div>
+            
+            <div class="card">
+                <h2>🤖 Оценка моделей</h2>
+                <p>Анализ качества прогнозов нейронных сетей</p>
+                <button onclick="openModelEvaluation()" class="btn btn-secondary">
+                    Оценить модели
+                </button>
             </div>
         </div>
         
@@ -566,6 +674,107 @@ async def get_dashboard():
                 }
             }
             
+            // Новые функции для исторического анализа
+            function openHistoricalAnalysis() {
+                window.open('/historical', '_blank');
+            }
+            
+            function openBlindTesting() {
+                window.open('/historical', '_blank');
+            }
+            
+            function openBacktesting() {
+                // Создать модальное окно для бэктестинга
+                const modal = document.createElement('div');
+                modal.className = 'modal';
+                modal.innerHTML = `
+                    <div class="modal-content">
+                        <span class="close">&times;</span>
+                        <h2>📈 Бэктестинг</h2>
+                        <form id="backtestForm">
+                            <div class="form-group">
+                                <label for="backtestTicker">Инструмент:</label>
+                                <select id="backtestTicker" required>
+                                    <option value="">Выберите инструмент...</option>
+                                    <option value="SBER">SBER - Сбербанк</option>
+                                    <option value="GAZP">GAZP - Газпром</option>
+                                    <option value="LKOH">LKOH - Лукойл</option>
+                                    <option value="GMKN">GMKN - ГМК Норникель</option>
+                                    <option value="ROSN">ROSN - Роснефть</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="backtestStart">Дата начала:</label>
+                                <input type="date" id="backtestStart" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="backtestEnd">Дата окончания:</label>
+                                <input type="date" id="backtestEnd" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="backtestModel">Модель:</label>
+                                <select id="backtestModel">
+                                    <option value="ensemble">Ансамбль</option>
+                                    <option value="lstm">LSTM</option>
+                                    <option value="transformer">Transformer</option>
+                                    <option value="hybrid">Hybrid</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Запустить бэктест</button>
+                        </form>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+                
+                // Обработчики
+                modal.querySelector('.close').onclick = () => modal.remove();
+                modal.onclick = (e) => {
+                    if (e.target === modal) modal.remove();
+                };
+                
+                // Установить даты по умолчанию
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setDate(startDate.getDate() - 90);
+                
+                document.getElementById('backtestEnd').value = endDate.toISOString().split('T')[0];
+                document.getElementById('backtestStart').value = startDate.toISOString().split('T')[0];
+                
+                // Обработчик формы
+                document.getElementById('backtestForm').onsubmit = async (e) => {
+                    e.preventDefault();
+                    
+                    try {
+                        const response = await fetch('/api/backtest', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                ticker: document.getElementById('backtestTicker').value,
+                                start_date: document.getElementById('backtestStart').value,
+                                end_date: document.getElementById('backtestEnd').value,
+                                model_type: document.getElementById('backtestModel').value
+                            })
+                        });
+                        
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            alert('Бэктест запущен! Результаты будут сохранены в папке results/');
+                            modal.remove();
+                        } else {
+                            alert('Ошибка: ' + result.error);
+                        }
+                    } catch (error) {
+                        alert('Ошибка: ' + error.message);
+                    }
+                };
+            }
+            
+            function openModelEvaluation() {
+                alert('Функция оценки моделей в разработке');
+            }
+            
             // Инициализация
             connectWebSocket();
             updateInterval = setInterval(getStatistics, 5000);
@@ -684,6 +893,128 @@ async def websocket_endpoint(websocket: WebSocket):
     
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+
+
+@app.post("/api/historical/analysis")
+async def get_historical_analysis(request: HistoricalAnalysisRequest):
+    """Получить исторический анализ с графиками"""
+    try:
+        logger.info(f"Запрос исторического анализа для {request.ticker}")
+        
+        # Загрузить данные
+        df = await historical_analyzer.load_historical_data(
+            figi=request.figi,
+            days=request.days
+        )
+        
+        # Создать график
+        fig = historical_analyzer.create_price_chart(
+            df=df,
+            ticker=request.ticker,
+            show_indicators=request.show_indicators
+        )
+        
+        # Конвертировать в JSON
+        chart_data = {
+            'data': fig.data,
+            'layout': fig.layout
+        }
+        
+        return {
+            'success': True,
+            'chart_data': chart_data,
+            'data_points': len(df)
+        }
+        
+    except Exception as e:
+        logger.error(f"Ошибка исторического анализа: {e}")
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+
+@app.post("/api/blind-test")
+async def run_blind_test(request: BlindTestRequest):
+    """Запустить слепое тестирование модели"""
+    try:
+        logger.info(f"Запуск слепого тестирования для {request.ticker}")
+        
+        # Парсинг дат
+        from datetime import datetime
+        start_date = datetime.strptime(request.start_date, "%Y-%m-%d")
+        end_date = datetime.strptime(request.end_date, "%Y-%m-%d")
+        
+        if start_date >= end_date:
+            raise ValueError("Дата начала должна быть раньше даты окончания")
+        
+        # Запуск тестирования
+        results = await historical_analyzer.blind_test_model(
+            figi=request.figi,
+            ticker=request.ticker,
+            start_date=start_date,
+            end_date=end_date,
+            model_type=request.model_type,
+            lookback=request.lookback
+        )
+        
+        # Создать график результатов
+        fig = historical_analyzer.create_blind_test_chart(
+            results=results,
+            ticker=request.ticker
+        )
+        
+        # Конвертировать в JSON
+        chart_data = {
+            'data': fig.data,
+            'layout': fig.layout
+        }
+        
+        return {
+            'success': True,
+            'metrics': {
+                'mae': results['mae'],
+                'rmse': results['rmse'],
+                'total_trades': results['total_trades'],
+                'profitable_trades': results['profitable_trades'],
+                'win_rate': results['win_rate'],
+                'total_pnl': results['total_pnl'],
+                'final_portfolio_value': results['final_portfolio_value'],
+                'total_return': results['total_return'],
+                'max_drawdown': results['max_drawdown'],
+                'sharpe_ratio': results['sharpe_ratio']
+            },
+            'chart_data': chart_data
+        }
+        
+    except Exception as e:
+        logger.error(f"Ошибка слепого тестирования: {e}")
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+
+@app.get("/api/model-evaluation")
+async def get_model_evaluation():
+    """Получить оценку качества моделей"""
+    try:
+        if not trading_engine:
+            return {"error": "Торговый движок не запущен"}
+        
+        # Получить данные для оценки
+        # Это упрощенная версия - в реальности нужно получить прогнозы и фактические значения
+        return {
+            'success': True,
+            'message': 'Функция оценки моделей в разработке'
+        }
+        
+    except Exception as e:
+        logger.error(f"Ошибка оценки моделей: {e}")
+        return {
+            'success': False,
+            'error': str(e)
+        }
 
 
 if __name__ == "__main__":
